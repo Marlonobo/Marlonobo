@@ -654,9 +654,13 @@ async function handler(req,res){
  const b=await read(req,1000);if(typeof b.muted==='boolean'){s.tvMuted=b.muted;s.tvMutedAt=Date.now();}if(s.phase!=='film')return send(res,200,{ok:false});
  if(s.clockSource==='host'&&Date.now()-(s.lastHostTick||0)<20000)return send(res,200,{ok:true,ignored:'host_is_primary'});
  s.clockSource='tv';if(s.video?.type==='local'&&localMedia.lastSeen)localMedia.lastSeen=Date.now();const t=Number(b.time);
+ // 30.11.: Hat der Beamer einen Sprung (Start/Spulen) noch nicht ausgeführt, darf seine alte Zeit den Sprung nicht überschreiben.
+ if(b.seek!==undefined&&Number(b.seek)!==Number(s.seekSerial||0))return send(res,200,{ok:true,ignored:'seek_pending',time:s.time});
  if(Number.isFinite(t)&&t>=0&&t<=20000){s.time=Math.round(t*100)/100;clockMark();}
  const z=ZOOM();if(z&&!s.zoomDone&&s.time>=z.open&&s.time<z.open+20){startZoom();return send(res,200,{ok:true,zoom:true});}
- s.playing=!!b.playing;if(b.ended===true){s.phase='results';s.resultsAt=Date.now();s.playing=false;s.revision++;await persist();}return send(res,200,{ok:true});
+ // 30.11.: Der Beamer meldet hier nur seine (evtl. veraltete) Kopie von „playing“ zurück. Früher überschrieb das
+ // Pause/Weiter aus Admin und Handy-Regie – jetzt entscheiden nur Admin/Regie über Pause und Weiter.
+ if(b.ended===true){s.phase='results';s.resultsAt=Date.now();s.playing=false;s.revision++;await persist();}return send(res,200,{ok:true});
  }
  // LG remote can start/stop the ORIGINAL welcome loop directly, even without Spotify.
  if(m==='POST'&&p==='/api/tv/local-ready'){

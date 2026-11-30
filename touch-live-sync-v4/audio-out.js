@@ -80,6 +80,8 @@
  }catch(e){}
  g.document.addEventListener('visibilitychange',function(){if(!g.document.hidden)wake();});
  g.addEventListener('pageshow',wake);
+ // Auf iPad/Touch-Bildschirmen zählt erst das Loslassen des Fingers als Freigabe für Ton.
+ ['touchend','pointerup','click','keydown'].forEach(function(t){g.addEventListener(t,wake,{capture:true,passive:true});});
  g.TouchAudioOut={context:context,prime:prime,track:track,wake:wake,testTone:testTone,
   onChange:function(fn){if(typeof fn==='function')listeners.push(fn);},
   stereo:!!(Ctx&&Ctx.prototype&&Ctx.prototype.createStereoPanner)};

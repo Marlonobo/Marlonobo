@@ -446,15 +446,20 @@ async function sendHostTick(ended=false){
  }catch(e){if(ended)showError(e.message);}finally{tickInFlight=false;}
 }
 // 27.11.: Der erste Tipp oder Klick irgendwo auf der Seite schaltet den Filmton ein (Browser verlangen dafür eine Berührung).
-function partyUnlockSound(){
- if(activated)return;activated=true;try{playBtn.hidden=true;}catch{}
+// 30.11.: Auf dem iPad zählt erst das Loslassen des Fingers als Freigabe – deshalb auch bei pointerup/touchend/click,
+// und so lange erneut versuchen, bis der Ton wirklich an ist.
+function partyUnlockSound(e){
+ if(e&&e.type==='pointerdown'&&e.pointerType!=='mouse')return;
  try{const v=onlineVideo();
-  if(v&&v.type==='youtube'){if(ytPlayer&&ytReady){ytPlayer.unMute();if(state?.playing)ytPlayer.playVideo();}}
-  else if(video&&video.src){video.muted=false;if(state?.playing)video.play().catch(()=>{activated=false;playBtn.hidden=false;});}
+  if(v&&v.type==='youtube'){
+   if(ytPlayer&&ytReady){let m=true;try{m=!!ytPlayer.isMuted();}catch{}if(activated&&!m)return;activated=true;try{playBtn.hidden=true;}catch{}ytPlayer.unMute();if(state?.playing)ytPlayer.playVideo();}
+   else if(!activated){activated=true;try{playBtn.hidden=true;}catch{}}
+  }
+  else if(video&&video.src){if(activated&&!video.muted)return;activated=true;try{playBtn.hidden=true;}catch{}video.muted=false;if(state?.playing)video.play().catch(()=>{activated=false;playBtn.hidden=false;});}
+  else if(!activated){activated=true;try{playBtn.hidden=true;}catch{}}
  }catch{}
 }
-document.addEventListener('pointerdown',partyUnlockSound,true);
-document.addEventListener('keydown',partyUnlockSound,true);
+['pointerdown','pointerup','touchend','click','keydown'].forEach(t=>document.addEventListener(t,partyUnlockSound,true));
 function connectButtons(){
  $('partyEnable').onclick=async()=>{
   activated=true;playBtn.textContent='▶ Ton erneut aktivieren';playBtn.hidden=true;

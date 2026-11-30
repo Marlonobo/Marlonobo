@@ -86,3 +86,13 @@ NEU 27.11. mittags: YouTube-Fehler 153 behoben
 - Nach dem Ein-/Ausstecken eines Kabels wird der Ton der Webseite automatisch wieder aufgeweckt.
 - iPad: Klavier- und Spiel-Töne werden nach Kabelwechsel/Unterbrechung wieder fortgesetzt.
 - Neue Datei: audio-out.js
+
+=== Update 30.11.2026: Komplett-Test für den Präsentationstag ===
+- Behoben: „Zur Zeit springen“ im Admin ging oft verloren, weil der Beamer kurz danach seine alte Filmzeit
+  zurückgemeldet hat. Jetzt wartet der Server, bis der Beamer den Sprung wirklich ausgeführt hat.
+- Der Beamer springt nur noch bei echtem Start/Spulen oder spürbarer Abweichung (> 1 s) – kein kleines Ruckeln mehr.
+- Touch-Bildschirm/Smartboard am Lehrer-PC und iPad: Ton wird beim Loslassen des Fingers freigegeben
+  (Browser zählen erst das als Freigabe). Gilt für Beamer, „Doku ansehen“ (/watch), Klavier und Spieltöne.
+- Willkommensbild: Lädt das Foto (Wikimedia) nicht, z. B. wegen Schulnetz-Filter, erscheint die eigene TOUCHSCREEN-Grafik.
+- Getestet: Lehrer-PC (Windows/Edge, Maus und Touch), 3 Schüler-iPads, alle 17 Fragen + Easter Egg, Pause-Musik,
+  Siegerehrung, Lehrer-Ansicht, /watch auf PC und iPad, Safari-Engine (WebKit). Firefox konnte nicht getestet werden.

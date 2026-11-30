@@ -10,7 +10,7 @@ let tvAutoplayMuted=false;
 let spotifyApi=null,spotifyController=null,spotifyUri='',spotifyWanted=false,spotifyScriptLoading=false;
 let fingerMissionInstance=null,lastStudentPoints=null;
 let welcomeAudioPending=false,welcomeAudioBlocked=false,welcomeAudioError='';
-let adminInfo=null,videoEl=null,ytPlayer=null,mediaType='',youtubeReady=false,playerReady=false,subtitles=[],lastFilmPhase='',lastRevision=-1,lastCaptionRevision=-1,gesturePointers=new Map(),gestureTransform={x:0,y:0,scale:1,rotate:0},gestureSnapshot=null;
+let adminInfo=null,videoEl=null,ytPlayer=null,mediaType='',youtubeReady=false,playerReady=false,subtitles=[],lastFilmPhase='',lastRevision=-1,tvSeekSeen=-1,lastCaptionRevision=-1,gesturePointers=new Map(),gestureTransform={x:0,y:0,scale:1,rotate:0},gestureSnapshot=null;
 const CH=['Geschichte der Touchscreens','Wie Touchscreens funktionieren','Fünf Touchscreen-Arten','Multitouch und Display','Touchscreens im Alltag','Probleme und Zukunft','Fazit und Abschlussquiz'];
 const times=['04:28','06:16','10:02','12:02','15:21','19:14','23:22','25:13','28:52','30:50','33:27','36:43','41:52','42:51','43:46','44:41','45:36'];
 async function api(url,method='GET',body,key=''){const opt={method,headers:{}};if(key)opt.headers['x-'+(role==='tv'?'tv':role==='remote'?'cohost':'admin')+'-key']=key;if(body!==undefined){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body);}const r=await fetch(url,opt);let data={};try{data=await r.json();}catch{}if(!r.ok)throw Error(data.error||'Fehler '+r.status);return data;}
@@ -1562,6 +1562,8 @@ function tvUnlockAll(){
  const setup=el('tvCinemaSetup');if(setup)setup.hidden=true;
 }
 ['pointerdown','touchstart'].forEach(type=>window.addEventListener(type,()=>{if(role==='tv')tvUnlockAll();},{capture:true,passive:true}));
+// 30.11.: Touch-Bildschirm/Smartboard am Lehrer-PC: erst das Loslassen zählt als Freigabe für Ton und Vollbild.
+window.addEventListener('pointerup',e=>{if(role==='tv'&&e.pointerType!=='mouse')tvUnlockAll();},{capture:true,passive:true});
 window.addEventListener('keydown',e=>{if(role==='tv'&&(['Enter',' '].includes(e.key)||[13,32,415].includes(e.keyCode||e.which)))tvUnlockAll();},{capture:true});
 // ---- Spotify auf dem LG-Fernseher, gesteuert mit der TV-Fernbedienung ----
 // Die Musik spielt die Spotify-App des Fernsehers (Spotify Connect). Diese Seite
@@ -1983,7 +1985,7 @@ function tvDisplay(){
  syncWelcomeMusic();
  window.TouchSoundtrack?.sync?.({...state,welcomeMusic:{...(state.welcomeMusic||{}),on:false}}); // HTML5 WAV owns welcome audio.
  if(phase==='trailer'){scene.style.display='none';pauseTV();const audio=el('tvWelcomeAudio');if(audio&&!audio.paused)audio.pause();}
- else if(phase==='welcome'){scene.style.display='flex';tvScene('<div class="welcomeArtwork tvGrandWelcome"><div class="tvCinematicLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="tvIntroCopy"><span class="eyebrow">LERNFELD 14 · INTERAKTIVE DOKUMENTATION</span><span class="tvIntroLine">BERÜHREN · VERSTEHEN · MITMACHEN</span><h1>TOUCH<em>SCREEN</em></h1><p class="welcomeProgramTitle">'+esc(state.videoTitle||'TOUCHSCREEN – Interaktive Dokumentation')+'</p><p>Geschichte, Technik und Zukunft – gemeinsam entdecken.</p><p class="welcomePrompt">Öffnet den Schülerlink auf eurem iPad. Gleich geht es los!</p><span class="tvIntroReady"><i></i> TOUCH LIVE · BEREIT</span></div><div class="tvPhotoStage"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Smartphone-mobile-hand-technology-internet-finger.jpg/960px-Smartphone-mobile-hand-technology-internet-finger.jpg" alt="Echtes Foto: Finger bedienen einen Smartphone-Touchscreen"><span class="tvPhotoCaption">✦ TOUCH · SENSOR · TECHNIK</span></div></div>');pauseTV();}
+ else if(phase==='welcome'){scene.style.display='flex';tvScene('<div class="welcomeArtwork tvGrandWelcome"><div class="tvCinematicLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="tvIntroCopy"><span class="eyebrow">LERNFELD 14 · INTERAKTIVE DOKUMENTATION</span><span class="tvIntroLine">BERÜHREN · VERSTEHEN · MITMACHEN</span><h1>TOUCH<em>SCREEN</em></h1><p class="welcomeProgramTitle">'+esc(state.videoTitle||'TOUCHSCREEN – Interaktive Dokumentation')+'</p><p>Geschichte, Technik und Zukunft – gemeinsam entdecken.</p><p class="welcomePrompt">Öffnet den Schülerlink auf eurem iPad. Gleich geht es los!</p><span class="tvIntroReady"><i></i> TOUCH LIVE · BEREIT</span></div><div class="tvPhotoStage"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Smartphone-mobile-hand-technology-internet-finger.jpg?width=960" alt="Echtes Foto: Finger bedienen einen Smartphone-Touchscreen" onerror="this.onerror=null;this.src=\'/touchscreen-motiv.svg\';this.alt=\'Touchscreen\'"><span class="tvPhotoCaption">✦ TOUCH · SENSOR · TECHNIK</span></div></div>');pauseTV();}
  else if(phase==='gesture'){scene.style.display='flex';tvScene('<div><span class="eyebrow">KAPITEL 04 / MULTITOUCH</span><h1><em>Gesten üben.</em></h1><p>Auf den iPads verschieben, vergrößern und drehen!</p></div>');pauseTV();}
  else if(phase==='zoom'){scene.style.display='flex';const q=state.quiz;tvScene('<div class="egg-projector"><div><span class="eyebrow">KAPITEL 04 · MULTITOUCH LIVE-EXPERIMENT</span><h1>Die <em>Touch-Challenge!</em></h1><p>So funktioniert Multitouch in der Praxis: Vergrößert das digitale Bild mit zwei Fingern, verschiebt es und tippt auf das versteckte Easter Egg.</p><div class="egg-tv-counter"><strong>'+(q?q.remaining:0)+' s</strong><span>⏱ Zeit übrig<br>🔎 '+(q?q.foundCount:0)+' von '+state.participants+' haben das Easter Egg gefunden</span></div><p class="small" style="margin-top:22px">Pinch-to-Zoom = zwei Finger auseinanderziehen · Pan = verschieben · Tap = antippen.</p></div><img class="egg-tv-art" src="/easter-scene.svg" alt="Panorama mit Berghütte als Easter-Egg-Spiel"></div>');pauseTV();}
  else if(phase==='demo'){scene.style.display='flex';tvScene('<div><span class="eyebrow">LIVE-QUIZ · PROBELAUF</span><h1>Frage '+(state.quiz?.index+1||'')+'</h1><h2>'+esc(state.quiz?.q||'Bereit für die erste Frage?')+'</h2><p>Antwortet auf euren iPads · '+(state.quiz?.remaining||0)+' Sekunden</p></div>');pauseTV();}
@@ -2002,7 +2004,7 @@ function ensureMedia(){
  if(!state||role!=='tv'||state.phase!=='film')return;
  const video=state.video,ref=video.type+':'+(video.type==='local'?tvLocalObjectURL:video.url);
  if(state.captionsAvailable&&lastCaptionRevision!==state.captionsRevision){lastCaptionRevision=state.captionsRevision;fetchCaptions();}
- if(ref!==mediaType){mediaType=ref;subtitles=[];lastRevision=-1;tvSoundBlocked=false;
+ if(ref!==mediaType){mediaType=ref;subtitles=[];lastRevision=-1;tvSeekSeen=-1;tvSoundBlocked=false;
   // 27.11.: Film immer zuerst MIT Ton starten. Nur wenn der Browser das verbietet, läuft er stumm weiter (dann Hinweis oben rechts).
   tvAutoplayMuted=false;
   const iframe=el('cloudFrame'),external=el('tvCloudOpen'),sync=el('tvCaptionSync');
@@ -2023,8 +2025,10 @@ function ensureMedia(){
  }
  if(state.video.type==='youtube'){
   if(ytPlayer){
-   const cur=Number(ytPlayer.getCurrentTime())||0;
-   if(Math.abs(cur-state.time)>3||lastRevision!==state.revision){try{ytPlayer.seekTo(state.time,true);}catch{}}
+   const cur=Number(ytPlayer.getCurrentTime())||0,jump=(state.seekSerial||0)!==tvSeekSeen;
+   // 30.11.: Nur springen bei echtem Sprung (Start/Spulen) oder spürbarer Abweichung – kein Ruckeln bei jeder Änderung.
+   if(Math.abs(cur-state.time)>3||jump||(lastRevision!==state.revision&&Math.abs(cur-state.time)>1)){try{ytPlayer.seekTo(state.time,true);}catch{}}
+   tvSeekSeen=state.seekSerial||0;
    try{
     if(tvAutoplayMuted)ytPlayer.mute();else ytPlayer.unMute();
     if(state.playing&&!tvSoundBlocked)ytPlayer.playVideo();
@@ -2036,8 +2040,9 @@ function ensureMedia(){
   updateCaption();
  }else if(videoEl.src){
   videoEl.muted=tvAutoplayMuted;videoEl.volume=state?.videoVolume??1;
-  const cur=videoEl.currentTime||0;
-  if(Math.abs(cur-state.time)>2.2||lastRevision!==state.revision){try{videoEl.currentTime=state.time;}catch{}}
+  const cur=videoEl.currentTime||0,jump=(state.seekSerial||0)!==tvSeekSeen;
+  if(Math.abs(cur-state.time)>2.2||jump||(lastRevision!==state.revision&&Math.abs(cur-state.time)>1)){try{videoEl.currentTime=state.time;}catch{}}
+  tvSeekSeen=state.seekSerial||0;
   if(state.playing&&videoEl.paused&&!tvSoundBlocked){
    try{
     const attempt=videoEl.play();
@@ -2087,7 +2092,7 @@ let tvYtRetried=false;
 function tvHideYouTubeCaptions(){if(!ytPlayer||!state?.subtitles||!state?.captionsAvailable)return;try{ytPlayer.setOption?.('captions','track',{});}catch{}try{ytPlayer.unloadModule?.('captions');ytPlayer.unloadModule?.('cc');}catch{}}
 async function sendTick(playing,ended=false){if(role!=='tv'||!tvKey||state?.phase!=='film')return;
  if(state.video.type==='icloud'||(state.video.type==='local'&&(!tvLocalObjectURL||!tvLocalLoaded))||(state.video.type==='drive'&&el('cloudFrame')?.style.display==='block'))return;
- try{const t=state.video.type==='youtube'&&ytPlayer?ytPlayer.getCurrentTime():videoEl?.currentTime||0;await api('/api/tick','POST',{time:t,playing,ended,muted:tvFilmMuted()},tvKey);}catch{}}
+ try{const t=state.video.type==='youtube'&&ytPlayer?ytPlayer.getCurrentTime():videoEl?.currentTime||0;await api('/api/tick','POST',{time:t,playing,ended,muted:tvFilmMuted(),seek:tvSeekSeen},tvKey);}catch{}}
 // Ist der Film am Beamer gerade stumm?
 function tvFilmMuted(){try{if(state?.video?.type==='youtube'&&ytPlayer)return !!ytPlayer.isMuted?.()||(ytPlayer.getVolume?.()===0);if(videoEl&&videoEl.src)return !!videoEl.muted||videoEl.volume===0;}catch{}return false;}
 let fallbackCaptionsAt=0,fallbackCaptionsBase=0;
@@ -2486,6 +2491,7 @@ setInterval(refreshTvAppVersion,20000);
 setInterval(()=>{if(role==='tv'&&state?.phase==='film'&&state.video.type!=='none')sendTick(state.playing);},600);
 // 27.11.: Jeder Klick, jedes Tippen und jede Taste am Beamer-Gerät gibt den Ton frei. Läuft der Film stumm, wird er sofort laut.
 document.addEventListener('pointerdown',()=>{if(role!=='tv')return;tvSoundActivated=true;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted()))tvEnablePlayback();},true);
+document.addEventListener('pointerup',e=>{if(role!=='tv'||e.pointerType==='mouse')return;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted()))tvEnablePlayback();},true);
 document.addEventListener('keydown',()=>{if(role!=='tv')return;tvSoundActivated=true;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted()))tvEnablePlayback();},true);
 setInterval(()=>{if(role!=='tv')return;const h=el('tvSoundHint');if(!h)return;const show=state?.phase==='film'&&!!state.playing&&tvFilmMuted();if(h.hidden===show)h.hidden=!show;},700);
 // Untertitel am TV direkt an der Filmzeit des Players nachführen (nicht nur bei jeder Abfrage alle 0,9 s).
