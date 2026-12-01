@@ -697,9 +697,16 @@ async function handler(req,res){
   await persist();
   return send(res,200,{ok:true,on:s.welcomeMusic.on});
  }
- if(m==='POST'&&(p==='/api/admin'||p==='/api/remote')){
- if(p==='/api/admin'?!isAdmin(req):!isCohost(req))return unauthorized(res);
+ if(m==='POST'&&(p==='/api/admin'||p==='/api/remote'||p==='/api/tv/control')){
+ if(p==='/api/tv/control'?!isTv(req):p==='/api/admin'?!isAdmin(req):!isCohost(req))return unauthorized(res);
  const b=await read(req),cmd=b.cmd;
+ // 01.12.: Am Beamer-PC selbst nur Start (vor dem Film), Pause/Weiter (im Film) und Tontest.
+ if(p==='/api/tv/control'){
+  if(!['start','pause','play','soundTest'].includes(cmd))return unauthorized(res);
+  if(cmd==='start'&&!['welcome','demo','trailer'].includes(s.phase))return send(res,409,{error:s.phase==='film'?'Der Film läuft schon.':'Film-Start am Beamer nur vom Willkommensbild aus.'});
+  if((cmd==='pause'||cmd==='play')&&s.phase!=='film')return send(res,409,{error:'Der Film läuft gerade nicht.'});
+  if(cmd!=='soundTest'){s.clockSource='tv';s.lastHostTick=0;}
+ }
  if(p==='/api/remote'&&s.video?.type!=='local'&&new Set(['welcome','start','pause','play','seek','restartVideo','gestureEnd','zoomEnd']).has(cmd)){s.clockSource='host';s.lastHostTick=Date.now();}
  if(p==='/api/admin'&&new Set(['welcome','start','pause','play','seek','restartVideo']).has(cmd)){s.clockSource='tv';s.lastHostTick=0;}
  if(p==='/api/remote'&&!new Set(['welcome','start','pause','play','seek','restartVideo','demo','demoNext','results','handout','end','gestureStart','gestureEnd','zoomStart','zoomEnd','videoYoutube','videoLink','startOnline','remoteVideoYoutube','remoteVideoLink','videoStored','musicOn','musicOff']).has(cmd))return unauthorized(res);

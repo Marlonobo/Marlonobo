@@ -602,12 +602,21 @@ async function teacherOverview(){
  fb.innerHTML='<div class="tdStats"><div><small>Rückmeldungen</small><b>'+o.feedback.count+'</b></div><div><small>Ø Bewertung</small><b>'+(o.feedback.average!==null?String(o.feedback.average).replace('.',',')+' / 10':'–')+'</b></div></div>'+
   (o.feedback.latest.length?o.feedback.latest.map(f=>'<article class="tdFb">'+(f.rating?'<b>'+f.rating+'/10</b>':'')+'<pre>'+esc(f.text)+'</pre></article>').join(''):'<p class="small">Noch keine Handout-Rückmeldungen.</p>');
 }
+// 01.12.: Auf den Schüler-iPads keine Fehler-Popups – stattdessen ein kurzer, ruhiger Hinweis unten.
+function studentFriendly(msg){const m=String(msg||'');
+ if(/Quizzeit ist vorbei/i.test(m))return '⏱ Die Zeit für diese Frage ist um – die nächste kommt gleich.';
+ if(/30 Sekunden starten noch|Gleich geht es los/i.test(m))return '⏳ Gleich geht’s los – tippen kannst du, sobald die Zeit läuft.';
+ if(/Failed to fetch|NetworkError|Load failed|network/i.test(m))return '📶 Kurz keine Verbindung – bitte gleich noch einmal tippen.';
+ return m||'Bitte gleich noch einmal versuchen.';}
+let studentNoteTimer=null;
+function studentNote(msg){let n=el('stuNote');if(!n){n=document.createElement('div');n.id='stuNote';n.className='stuNote';n.setAttribute('role','status');n.setAttribute('aria-live','polite');document.body.appendChild(n);}
+ n.textContent=studentFriendly(msg);n.hidden=false;clearTimeout(studentNoteTimer);studentNoteTimer=setTimeout(()=>{n.hidden=true;},4200);}
 function userPage(){
  const isTeacher=role==='teacher',userRole=isTeacher?'teacher':'student';
  if(isTeacher)teacherDock();
  const idKey='touch_'+userRole+'_id',nameKey='touch_'+userRole+'_name';
  userId=localStorage.getItem(idKey)||'';userName=localStorage.getItem(nameKey)||'';
- if(!userId||!userName||(state&&state.player===null)){wrap((isTeacher?page('Lehreransicht','LEHRER · MITMACHEN UND NOTIZEN','Hier startet die gemeinsame Touchscreen-Präsentation.'):'<div class="studentEntryIntro"><span class="eyebrow">GEMEINSAM · LIVE · LERNFELD 14</span><h1>Du bist <em>dabei.</em></h1><p>Gib deinen Vornamen ein. Die Fragen und Spiele erscheinen automatisch, wenn sie an der Reihe sind. Vorher siehst du nichts davon.</p></div>')+'<div class="card studentJoinCard" style="max-width:550px"><h2>Willkommen bei TOUCH LIVE</h2><p>Gib deinen Anzeigenamen ein. Es ist kein Konto nötig.</p><form id="joinForm"><label>Dein Vorname oder Spitzname</label><input id="joinName" maxlength="26" required placeholder="Dein Name" autocomplete="nickname"><p></p><button class="primary">Jetzt teilnehmen</button></form></div>');el('joinForm').onsubmit=async e=>{e.preventDefault();requestParticipantFullscreen();try{const name=el('joinName').value.trim();const x=await api('/api/join','POST',{id:state&&state.player===null?'':userId,name,role:userRole});localStorage.setItem(idKey,x.id);localStorage.setItem(nameKey,name);renderSignature='';await poll();}catch(err){alert(err.message);}};return;}
+ if(!userId||!userName||(state&&state.player===null)){wrap((isTeacher?page('Lehreransicht','LEHRER · MITMACHEN UND NOTIZEN','Hier startet die gemeinsame Touchscreen-Präsentation.'):'<div class="studentEntryIntro"><span class="eyebrow">GEMEINSAM · LIVE · LERNFELD 14</span><h1>Du bist <em>dabei.</em></h1><p>Gib deinen Vornamen ein. Die Fragen und Spiele erscheinen automatisch, wenn sie an der Reihe sind. Vorher siehst du nichts davon.</p></div>')+'<div class="card studentJoinCard" style="max-width:550px"><h2>Willkommen bei TOUCH LIVE</h2><p>Gib deinen Anzeigenamen ein. Es ist kein Konto nötig.</p><form id="joinForm"><label>Dein Vorname oder Spitzname</label><input id="joinName" maxlength="26" required placeholder="Dein Name" autocomplete="nickname"><p></p><button class="primary">Jetzt teilnehmen</button></form></div>');el('joinForm').onsubmit=async e=>{e.preventDefault();requestParticipantFullscreen();try{const name=el('joinName').value.trim();const x=await api('/api/join','POST',{id:state&&state.player===null?'':userId,name,role:userRole});localStorage.setItem(idKey,x.id);localStorage.setItem(nameKey,name);renderSignature='';await poll();}catch(err){studentNote(err.message);}};return;}
  if(!state){wrap(waiting('Verbindung wird hergestellt …','Die Präsentation wird geladen.'));participantMode();return;}
  const q=state.quiz,p=state.player||{},answered=q&&p.choice!==null&&p.choice!==undefined;
  let body='';
@@ -633,9 +642,13 @@ function userPage(){
   document.querySelectorAll('[data-choice]').forEach(option=>{option.disabled=true;option.classList.toggle('answerSubmitting',option===b);});
   b.setAttribute('aria-pressed','true');
   try{await api('/api/answer','POST',{id:userId,choice});renderSignature='';await poll();}
-  catch(e){alert(e.message);renderSignature='';await poll();}
+  catch(e){
+   // Server neu gestartet? Dann still mit dem gleichen Namen neu anmelden und die Antwort nochmal senden.
+   if(/anmelden/i.test(e.message)&&userName){try{const x=await api('/api/join','POST',{id:'',name:userName,role:userRole});localStorage.setItem(idKey,x.id);userId=x.id;await api('/api/answer','POST',{id:userId,choice});}catch(e2){studentNote(e2.message);}}
+   else studentNote(e.message);
+   renderSignature='';await poll();}
  });
- document.querySelectorAll('[data-joker]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/api/joker','POST',{id:userId,type:b.dataset.joker});}catch(e){alert(e.message);}renderSignature='';await poll();});
+ document.querySelectorAll('[data-joker]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/api/joker','POST',{id:userId,type:b.dataset.joker});}catch(e){studentNote(e.message);}renderSignature='';await poll();});
  // 17.11. (iPad 8): Während der Zoom-Aufgabe den festen Deko-Hintergrund ausblenden – sonst muss Safari ihn bei jeder Fingerbewegung mit neu zusammensetzen.
  document.body.classList.toggle('eggMissionOn',q?.type==='zoom');
  if(q&&q.type!=='zoom')markQuizStill(q);
@@ -1526,6 +1539,22 @@ window.addEventListener('keydown',tvRemoteKeydown,true);
 // One single press on the LG remote (any key) or one click on the HDMI-PC unlocks
 // sound AND fullscreen for the whole session. After that the phone controls everything:
 // the page never reloads, so the TV stays in fullscreen with sound.
+// ---- 01.12.: Film direkt am Beamer-PC steuern: Maus bewegen → Leiste, Leertaste = Pause/Weiter, S = Start ----
+let tvPcHide=null,tvPcBusy=false;
+const TV_PC_START=['welcome','demo','trailer'];
+function tvPcPaint(){const b=el('tvPcMain');if(!b)return;const ph=state?.phase;let label='',cmd='';
+ if(ph==='film'){cmd=state.playing?'pause':'play';label=state.playing?'⏸ Pause':'▶ Weiter';}
+ else if(TV_PC_START.includes(ph)){cmd='start';label='▶ Film starten';}
+ b.dataset.cmd=cmd;b.textContent=label;b.hidden=!cmd;}
+function tvPcShow(ms=3000){const bar=el('tvPcBar'),app=el('tvApp');if(!bar||role!=='tv')return;tvPcPaint();bar.hidden=false;if(app)app.classList.remove('tvIdle');clearTimeout(tvPcHide);
+ tvPcHide=setTimeout(()=>{bar.hidden=true;const m=el('tvPcMsg');if(m)m.textContent='';if(app)app.classList.add('tvIdle');},ms);}
+async function tvPcCommand(cmd){if(!cmd||tvPcBusy||!tvKey)return;tvPcBusy=true;const m=el('tvPcMsg');if(m)m.textContent='';
+ try{await api('/api/tv/control','POST',{cmd},tvKey);await poll(true);}catch(e){if(m)m.textContent=e.message;tvPcShow(5000);}finally{tvPcBusy=false;tvPcPaint();}}
+window.addEventListener('mousemove',()=>{if(role==='tv'&&el('tvPcBar'))tvPcShow();},{passive:true});
+window.addEventListener('keydown',e=>{if(role!=='tv'||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;
+ if((e.code==='Space'||e.key===' '||e.key==='k'||e.key==='K')&&state?.phase==='film'){e.preventDefault();tvPcCommand(state.playing?'pause':'play');tvPcShow(2000);}
+ else if((e.key==='s'||e.key==='S')&&TV_PC_START.includes(state?.phase)){tvPcCommand('start');}
+});
 // ---- Tontest für Boxen am AUX-Ausgang (oder HDMI/Bluetooth) ----
 let tvSoundTestSeen=null,tvSoundTestPending=0,tvSoundTestTimer=null;
 function tvSoundTestNote(html,ms){const n=el('tvSoundTestNote');if(!n)return;clearTimeout(tvSoundTestTimer);n.innerHTML=html;n.hidden=false;if(ms)tvSoundTestTimer=setTimeout(()=>{n.hidden=true;},ms);}
@@ -1536,7 +1565,7 @@ async function tvRunSoundTest(serial){
  if(!A){report('nosupport');return;}
  const label={left:'◀ links',right:'rechts ▶',both:'◀ beide ▶'};
  const result=await A.testTone(step=>{if(label[step])tvSoundTestNote('<b>🔊 Tontest</b><span class="tstSteps">'+['left','right','both'].map(k=>'<i'+(k===step?' class="on"':'')+'>'+label[k]+'</i>').join('')+'</span>',0);});
- if(result==='busy')return;
+ if(result==='busy'){if(serial>0)setTimeout(()=>tvRunSoundTest(serial),2600);return;}
  if(result==='blocked'){tvSoundTestPending=serial>0?serial:-1;tvSoundTestNote('<b>🔇 Ton ist im Browser noch gesperrt</b><span>Einmal auf diesen Bildschirm klicken oder OK drücken – der Tontest startet dann sofort.</span>',0);report('blocked');return;}
  if(result==='nosupport'){tvSoundTestNote('<b>Dieser Browser kann keinen Test-Ton abspielen.</b><span>Der Film-Ton geht trotzdem. Am besten Chrome oder Edge verwenden.</span>',9000);report('nosupport');return;}
  tvSoundTestNote('<b>✓ Tontest fertig</b><span>Nichts gehört? Am Beamer-PC unten rechts auf 🔊 klicken → Ausgabegerät „Lautsprecher/Kopfhörer“ (AUX) statt Beamer/HDMI wählen. Boxen einschalten und lauter drehen.</span><span>Nur links oder nur rechts gehört? AUX-Stecker ganz einstecken.</span>',12000);
@@ -1694,7 +1723,7 @@ async function tvMusicPlan(old,next){
 }
 function tvView(){
  if(!tvKey){app.innerHTML='<div class="wrap page"><h1>Beamer verbinden</h1><p>Bitte den Beamerlink aus der Admin-Ansicht öffnen.</p><label>Beamer-Zugangsschlüssel</label><input type="password" id="tvInput"><p></p><button class="primary" id="tvSubmit">Verbinden</button></div>';el('tvSubmit').onclick=()=>{tvKey=el('tvInput').value;sessionStorage.setItem('touch_tv_key',tvKey);localStorage.setItem('touch_tv_key',tvKey);tvView();};return;}
- app.innerHTML='<div id="tvApp"><audio id="tvWelcomeAudio" src="/welcome-music.wav" preload="auto" loop playsinline style="display:none"></audio><div id="tvScene" class="tvScene"></div><div id="tvSpDock" class="tvSpDock" hidden aria-live="polite"><b>♫ Spotify</b><span id="tvSpDockNow">bereit</span><small>⏯ Play/Pause · ◀ ▶ Titel · ▲ ▼ Lautstärke</small></div><video id="tvTrailer" playsinline preload="auto" controls style="display:none;position:fixed;inset:0;width:100vw;height:100vh;background:#000;object-fit:contain;z-index:50"></video><button id="tvTrailerUnlock" type="button" hidden style="position:fixed;bottom:8%;left:50%;transform:translateX(-50%);z-index:60;max-width:90%;padding:17px 25px;background:#59d8d2;color:#07222b;border-radius:14px;font-size:18px;font-weight:700">▶ Trailer mit Ton starten (OK)</button><div id="tvTrailerMessage" hidden style="position:fixed;top:4%;left:10%;right:10%;z-index:60;padding:12px;background:#07222bcc;color:white;border-radius:12px;text-align:center"></div><div class="videoLayer" id="videoLayer" style="display:none"><video id="tvVideo" playsinline preload="metadata"></video><div id="youtubeTarget" style="display:none"></div><iframe id="cloudFrame" title="Google Drive Filmvorschau" allow="autoplay; fullscreen; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" style="display:none"></iframe><div id="captionLayer" class="captionLayer" style="display:none"></div></div><div class="tvUnlock tvRemoteBar" id="tvRemoteBar" role="toolbar" aria-label="LG Fernbedienungs-Steuerung"><button id="tvPlay" type="button" tabindex="0">▶ Ton & Vollbild mit OK freigeben</button><button id="tvLocalChoose" type="button" tabindex="0" hidden>📁 MP4 vom Windows-PC wählen</button><input id="tvLocalFile" type="file" accept=".mp4,video/mp4" hidden><span id="tvLocalStatus" role="status" style="font-size:13px;max-width:400px" hidden>MP4 bitte lokal auswählen.</span><button id="tvFullscreen" type="button" tabindex="0" autofocus>⛶ Vollbild – OK</button><button id="tvSoundtrackUnlock" type="button" tabindex="0">♫ Musik-Ton aktivieren</button><button id="tvSpotifyPlay" type="button" tabindex="0" hidden>♫ Willkommensmusik ▶</button><button id="tvSpotifyPc" type="button" tabindex="0" hidden>♫ Spotify auf diesem PC</button><button id="tvSpPrev" type="button" tabindex="0" hidden title="Vorheriger Titel">⏮</button><button id="tvSpToggle" type="button" tabindex="0" hidden>♫ Spotify ▶</button><button id="tvSpNext" type="button" tabindex="0" hidden title="Nächster Titel">⏭</button><button id="tvSpDown" type="button" tabindex="0" hidden title="Leiser">🔉</button><button id="tvSpUp" type="button" tabindex="0" hidden title="Lauter">🔊</button><span id="tvSpNow" class="tvSpNow" hidden></span><button id="tvCloudOpen" type="button" tabindex="0" hidden>☁ iCloud-Datei öffnen</button><button id="tvCaptionSync" type="button" tabindex="0" hidden>⏱ Untertitel synchronisieren</button><button id="tvHideControls" type="button" tabindex="0">Menü ausblenden</button></div><div id="tvCinemaSetup" class="tvCinemaSetup"><button id="tvCinemaStart" type="button" class="tvCinemaStart">⛶ Vollbild &amp; Ton aktivieren (OK)</button><button id="tvCinemaPick" type="button" class="tvCinemaPick" hidden>📁 HDMI-MP4 auswählen</button><span>Einmal OK drücken. Danach mit dem Handy steuern.</span><small class="tvCinemaTip">🔊 Boxen/AUX prüfen: Taste <b>T</b> oder im Admin „Tontest am Beamer“.</small></div><div id="tvAutoHint" class="tvAutoHint" hidden></div><div class="tvRemoteHelp" id="tvRemoteHelp">LG-Fernbedienung: ◀ ▶ auswählen · OK bestätigen · Zurück für das Menü · Lautstärke über TV</div><button id="tvFilmUnlock" class="tvFilmUnlock" type="button" hidden>🔊 Filmton mit OK einschalten</button><button id="tvSoundHint" class="tvSoundHint" type="button" hidden>🔇 Ton ist aus – einmal klicken oder OK drücken</button><div id="tvYtError" class="tvYtError" role="alert" hidden></div><div id="tvSoundTestNote" class="tvSoundTestNote" role="status" aria-live="polite" hidden></div><div id="tvWelcomeMusicStatus" class="tvWelcomeMusicStatus" hidden aria-live="polite"></div><div id="tvSpotifyDock" class="tvSpotifyDock" hidden aria-label="Spotify-Vorschau auf LG deaktiviert"></div><div class="tvFooter">TOUCH LIVE · Beamer</div></div>';
+ app.innerHTML='<div id="tvApp"><audio id="tvWelcomeAudio" src="/welcome-music.wav" preload="auto" loop playsinline style="display:none"></audio><div id="tvScene" class="tvScene"></div><div id="tvSpDock" class="tvSpDock" hidden aria-live="polite"><b>♫ Spotify</b><span id="tvSpDockNow">bereit</span><small>⏯ Play/Pause · ◀ ▶ Titel · ▲ ▼ Lautstärke</small></div><video id="tvTrailer" playsinline preload="auto" controls style="display:none;position:fixed;inset:0;width:100vw;height:100vh;background:#000;object-fit:contain;z-index:50"></video><button id="tvTrailerUnlock" type="button" hidden style="position:fixed;bottom:8%;left:50%;transform:translateX(-50%);z-index:60;max-width:90%;padding:17px 25px;background:#59d8d2;color:#07222b;border-radius:14px;font-size:18px;font-weight:700">▶ Trailer mit Ton starten (OK)</button><div id="tvTrailerMessage" hidden style="position:fixed;top:4%;left:10%;right:10%;z-index:60;padding:12px;background:#07222bcc;color:white;border-radius:12px;text-align:center"></div><div class="videoLayer" id="videoLayer" style="display:none"><video id="tvVideo" playsinline preload="metadata"></video><div id="youtubeTarget" style="display:none"></div><iframe id="cloudFrame" title="Google Drive Filmvorschau" allow="autoplay; fullscreen; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" style="display:none"></iframe><div id="captionLayer" class="captionLayer" style="display:none"></div></div><div class="tvUnlock tvRemoteBar" id="tvRemoteBar" role="toolbar" aria-label="LG Fernbedienungs-Steuerung"><button id="tvPlay" type="button" tabindex="0">▶ Ton & Vollbild mit OK freigeben</button><button id="tvLocalChoose" type="button" tabindex="0" hidden>📁 MP4 vom Windows-PC wählen</button><input id="tvLocalFile" type="file" accept=".mp4,video/mp4" hidden><span id="tvLocalStatus" role="status" style="font-size:13px;max-width:400px" hidden>MP4 bitte lokal auswählen.</span><button id="tvFullscreen" type="button" tabindex="0" autofocus>⛶ Vollbild – OK</button><button id="tvSoundtrackUnlock" type="button" tabindex="0">♫ Musik-Ton aktivieren</button><button id="tvSpotifyPlay" type="button" tabindex="0" hidden>♫ Willkommensmusik ▶</button><button id="tvSpotifyPc" type="button" tabindex="0" hidden>♫ Spotify auf diesem PC</button><button id="tvSpPrev" type="button" tabindex="0" hidden title="Vorheriger Titel">⏮</button><button id="tvSpToggle" type="button" tabindex="0" hidden>♫ Spotify ▶</button><button id="tvSpNext" type="button" tabindex="0" hidden title="Nächster Titel">⏭</button><button id="tvSpDown" type="button" tabindex="0" hidden title="Leiser">🔉</button><button id="tvSpUp" type="button" tabindex="0" hidden title="Lauter">🔊</button><span id="tvSpNow" class="tvSpNow" hidden></span><button id="tvCloudOpen" type="button" tabindex="0" hidden>☁ iCloud-Datei öffnen</button><button id="tvCaptionSync" type="button" tabindex="0" hidden>⏱ Untertitel synchronisieren</button><button id="tvHideControls" type="button" tabindex="0">Menü ausblenden</button></div><div id="tvCinemaSetup" class="tvCinemaSetup"><button id="tvCinemaStart" type="button" class="tvCinemaStart">⛶ Vollbild &amp; Ton aktivieren (OK)</button><button id="tvCinemaPick" type="button" class="tvCinemaPick" hidden>📁 HDMI-MP4 auswählen</button><span>Einmal OK drücken. Danach mit dem Handy steuern.</span><small class="tvCinemaTip">Film am PC starten: Maus bewegen → „▶ Film starten“ oder Taste <b>S</b> · Pause: Leertaste · Tontest: <b>T</b></small></div><div id="tvAutoHint" class="tvAutoHint" hidden></div><div class="tvRemoteHelp" id="tvRemoteHelp">LG-Fernbedienung: ◀ ▶ auswählen · OK bestätigen · Zurück für das Menü · Lautstärke über TV</div><button id="tvFilmUnlock" class="tvFilmUnlock" type="button" hidden>🔊 Filmton mit OK einschalten</button><button id="tvSoundHint" class="tvSoundHint" type="button" hidden>🔇 Ton ist aus – einmal klicken oder OK drücken</button><div id="tvYtError" class="tvYtError" role="alert" hidden></div><div id="tvSoundTestNote" class="tvSoundTestNote" role="status" aria-live="polite" hidden></div><div id="tvPcClick" class="tvPcClick" hidden title="Klick: Pause / Weiter"></div><div id="tvPrimeCard" class="tvPrimeCard" hidden><b>Plan B am iPad: einmal auf ▶ im Video tippen</b><span>Der Film startet kurz und hält sofort wieder an. Danach am PC (Admin) „Film starten“ – er läuft dann hier mit Ton.</span></div><div id="tvPcBar" class="tvPcBar" hidden><button type="button" tabindex="-1" id="tvPcMain" class="tvPcMain">▶ Film starten</button><button type="button" tabindex="-1" id="tvPcSound">🔊 Tontest</button><button type="button" tabindex="-1" id="tvPcFull">⛶ Vollbild</button><small>Klick ins Bild oder Leertaste: Pause / Weiter · S: Start · T: Tontest</small><span id="tvPcMsg" class="tvPcMsg" role="status"></span></div><div id="tvWelcomeMusicStatus" class="tvWelcomeMusicStatus" hidden aria-live="polite"></div><div id="tvSpotifyDock" class="tvSpotifyDock" hidden aria-label="Spotify-Vorschau auf LG deaktiviert"></div><div class="tvFooter">TOUCH LIVE · Beamer</div></div>';
  videoEl=el('tvVideo');
  const trailerVideo=el('tvTrailer'),trailerUnlock=el('tvTrailerUnlock'),trailerMessage=el('tvTrailerMessage');
  if(trailerVideo&&trailerUnlock){
@@ -1743,6 +1772,12 @@ function tvView(){
   {const h=el('tvSoundHint');if(h)h.onclick=e=>{e.stopPropagation();tvEnablePlayback();};}
  el('tvCinemaStart').onclick=()=>{tvEnablePlayback();const setup=el('tvCinemaSetup');if(setup)setup.hidden=true;};
  el('tvCinemaPick').onclick=()=>{const pick=el('tvLocalFile');if(pick)pick.click();};
+ el('tvPcMain').onclick=e=>{e.currentTarget.blur();tvPcCommand(e.currentTarget.dataset.cmd);tvPcShow();};
+ el('tvPcSound').onclick=e=>{e.currentTarget.blur();try{window.TouchAudioOut?.prime?.();}catch{}tvRunSoundTest(0);tvPcShow();};
+ el('tvPcFull').onclick=e=>{e.currentTarget.blur();tvRemoteFullscreen(true);tvPcShow();};
+ // Klick ins Filmbild am PC = Pause/Weiter für alle (außer der Klick hat gerade erst den Ton freigegeben).
+ el('tvPcClick').onclick=()=>{if(Date.now()-tvPcUnlockAt<900)return;tvPcCommand(state?.playing?'pause':'play');tvPcShow(2500);};
+ if(TV_IOS){const h=el('tvSoundHint');if(h)h.textContent='🔇 Ton aus – einmal direkt ins Video tippen';}
  el('tvFullscreen').onclick=()=>{
   tvSoundActivated=true;tvAutoplayMuted=false;
   try{window.TouchSoundtrack?.activate?.();}catch{}
@@ -1969,6 +2004,10 @@ function tvDisplay(){
  if(localPick)localPick.hidden=!local;
  if(localStatus){localStatus.hidden=!local;if(local&&!tvLocalFile)localStatus.textContent='Am Windows-PC zuerst die lokale MP4 auswählen (kein Upload).';}
  const tvRoot=el('tvApp');if(tvRoot)tvRoot.classList.toggle('tvPlayingFilm',videoMode);
+ {const pc=el('tvPcClick');if(pc)pc.hidden=!(videoMode&&!TV_IOS);}
+ tvPrimeActive=TV_IOS&&phase==='welcome'&&tvSoundActivated&&!tvPrimed&&state.video?.type==='youtube';
+ if(tvPrimeActive)tvPrepareIOS();
+ {const pcard=el('tvPrimeCard');if(pcard)pcard.hidden=!tvPrimeActive;if(tvRoot)tvRoot.classList.toggle('tvPrimeMode',tvPrimeActive);}
  if(phase==='welcome'&&tvLastDisplayPhase!=='welcome')tvWelcomeDismissed=false;
  tvLastDisplayPhase=phase;
  tvControlsVisible(false);
@@ -1980,7 +2019,7 @@ function tvDisplay(){
  if(cinemaPick)cinemaPick.hidden=!needLocalFile;
  const filmUnlock=el('tvFilmUnlock');
  if(filmUnlock)filmUnlock.hidden=true; // Film must never show a bottom audio/setup overlay.
- const layer=el('videoLayer');if(layer)layer.style.display=videoMode&&state.video.type!=='none'&&(state.video.type!=='local'||!!tvLocalObjectURL)?'block':'none';
+ const layer=el('videoLayer');if(layer)layer.style.display=(videoMode||tvPrimeActive)&&state.video.type!=='none'&&(state.video.type!=='local'||!!tvLocalObjectURL)?'block':'none';
  const scene=el('tvScene');
  syncWelcomeMusic();
  window.TouchSoundtrack?.sync?.({...state,welcomeMusic:{...(state.welcomeMusic||{}),on:false}}); // HTML5 WAV owns welcome audio.
@@ -2000,6 +2039,17 @@ function tvDisplay(){
  lastFilmPhase=phase;
 }
 function pauseTV(){try{videoEl?.pause();if(ytPlayer)ytPlayer.pauseVideo();}catch{}}
+// ---- 01.12.: Plan B – iPad als Beamer-Bildschirm. iOS gibt Filmton nur frei, wenn einmal direkt ins Video getippt wurde. ----
+const TV_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+let tvPrimeActive=false,tvPrimed=false,tvPcUnlockAt=0;
+function tvPrepareIOS(){
+ if(!TV_IOS||tvPrimed||!state||state.video?.type!=='youtube'||!el('youtubeTarget'))return;
+ const ref='youtube:'+state.video.url;if(mediaType===ref)return;
+ mediaType=ref;subtitles=[];lastRevision=-1;tvSeekSeen=-1;tvSoundBlocked=false;tvAutoplayMuted=false;
+ if(ytPlayer){try{ytPlayer.destroy();}catch{}ytPlayer=null;}
+ el('youtubeTarget').style.display='block';if(videoEl){videoEl.style.display='none';try{videoEl.pause();}catch{}}
+ loadYouTube(state.video.id);
+}
 function ensureMedia(){
  if(!state||role!=='tv'||state.phase!=='film')return;
  const video=state.video,ref=video.type+':'+(video.type==='local'?tvLocalObjectURL:video.url);
@@ -2078,7 +2128,7 @@ function makeYouTube(id){
     if(!tvAutoplayMuted){tvAutoplayMuted=true;try{ytPlayer.mute();ytPlayer.playVideo();}catch{tvShowSoundPrompt();}const b=el('tvPlay');if(b)b.textContent='🔊 Ton mit OK einschalten';const unlock=el('tvFilmUnlock');if(unlock)unlock.hidden=false;}
     else tvShowSoundPrompt();
    },
-   onStateChange:e=>{if(e.data===1){tvSoundBlocked=false;tvHideYouTubeCaptions();const h=el('tvYtError');if(h)h.hidden=true;}},
+   onStateChange:e=>{if(e.data===1&&TV_IOS&&state?.phase!=='film'&&!tvPrimed){tvPrimed=true;tvPrimeActive=false;try{ytPlayer.pauseVideo();ytPlayer.seekTo(0,true);}catch{}tvSoundTestNote('<b>✓ Ton ist bereit</b><span>Starte den Film jetzt am PC (Admin oder Handy-Regie). Er läuft dann hier mit Ton.</span>',7000);tvDisplay();return;}if(e.data===1){tvSoundBlocked=false;tvHideYouTubeCaptions();const h=el('tvYtError');if(h)h.hidden=true;}},
    // 27.11.: YouTube-Fehler am Beamer anzeigen und einmal automatisch neu versuchen (z. B. kurzer Netzfehler).
    onError:e=>{const code=Number(e?.data);const h=el('tvYtError');
     const txt=code===101||code===150?'YouTube erlaubt das Einbetten dieses Videos gerade nicht (Fehler '+code+').':code===100?'YouTube-Video nicht gefunden (Fehler 100).':code===153?'YouTube-Fehler 153: Seite neu laden (F5).':'YouTube-Fehler '+code+' – wird neu geladen …';
@@ -2490,7 +2540,7 @@ setTimeout(refreshTvAppVersion,2000);
 setInterval(refreshTvAppVersion,20000);
 setInterval(()=>{if(role==='tv'&&state?.phase==='film'&&state.video.type!=='none')sendTick(state.playing);},600);
 // 27.11.: Jeder Klick, jedes Tippen und jede Taste am Beamer-Gerät gibt den Ton frei. Läuft der Film stumm, wird er sofort laut.
-document.addEventListener('pointerdown',()=>{if(role!=='tv')return;tvSoundActivated=true;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted()))tvEnablePlayback();},true);
+document.addEventListener('pointerdown',()=>{if(role!=='tv')return;tvSoundActivated=true;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted())){tvPcUnlockAt=Date.now();tvEnablePlayback();}},true);
 document.addEventListener('pointerup',e=>{if(role!=='tv'||e.pointerType==='mouse')return;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted()))tvEnablePlayback();},true);
 document.addEventListener('keydown',()=>{if(role!=='tv')return;tvSoundActivated=true;if(state?.phase==='film'&&(tvAutoplayMuted||tvSoundBlocked||tvFilmMuted()))tvEnablePlayback();},true);
 setInterval(()=>{if(role!=='tv')return;const h=el('tvSoundHint');if(!h)return;const show=state?.phase==='film'&&!!state.playing&&tvFilmMuted();if(h.hidden===show)h.hidden=!show;},700);

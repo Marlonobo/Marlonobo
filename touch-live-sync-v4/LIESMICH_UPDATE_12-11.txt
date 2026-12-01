@@ -96,3 +96,12 @@ NEU 27.11. mittags: YouTube-Fehler 153 behoben
 - Willkommensbild: Lädt das Foto (Wikimedia) nicht, z. B. wegen Schulnetz-Filter, erscheint die eigene TOUCHSCREEN-Grafik.
 - Getestet: Lehrer-PC (Windows/Edge, Maus und Touch), 3 Schüler-iPads, alle 17 Fragen + Easter Egg, Pause-Musik,
   Siegerehrung, Lehrer-Ansicht, /watch auf PC und iPad, Safari-Engine (WebKit). Firefox konnte nicht getestet werden.
+
+=== Update 01.12.2026: Start am Beamer-PC und Plan B mit dem iPad ===
+- Beamer-PC: Maus bewegen → Leiste „▶ Film starten · 🔊 Tontest · ⛶ Vollbild“. Kein Admin auf dem Beamer nötig.
+  Im Film: Klick ins Bild oder Leertaste = Pause / Weiter für alle. Taste S = Start, T = Tontest.
+- Plan B (iPad als Beamer-Bild, Start am PC): Beamer-Link am iPad öffnen, „Vollbild & Ton aktivieren“ tippen,
+  dann einmal auf ▶ im Video tippen (iPad gibt den Ton nur so frei). Der Film hält sofort an.
+  Danach am PC im Admin „Film starten“ – er läuft auf dem iPad mit Ton. Ohne Antippen läuft er stumm,
+  dann zeigt das iPad: „Ton aus – einmal direkt ins Video tippen“.
+- Schüler-iPads: keine Fehler-Popups mehr beim Antworten, sondern ein kurzer Hinweis unten.
