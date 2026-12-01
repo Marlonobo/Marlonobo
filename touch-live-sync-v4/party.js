@@ -301,7 +301,9 @@ function syncMovie(force=false){
    initialMediaSyncPending=false;lastAppliedSeekSerial=seekSerial;
    const ytState=Number(ytPlayer.getPlayerState());
    if(state.playing){
-    if(!activated)ytPlayer.mute();else ytPlayer.unMute();
+    // 01.12.: Ton direkt im Video eingeschaltet? Dann nicht wieder stumm schalten. Lautstärke immer 100 %.
+    if(!activated){if(!partyMutedSince)partyMutedSince=Date.now();else if(Date.now()-partyMutedSince>3000){let m=true;try{m=!!ytPlayer.isMuted();}catch{}if(!m){activated=true;try{playBtn.hidden=true;}catch{}}}}
+    if(!activated)ytPlayer.mute();else{ytPlayer.unMute();try{if(Number(ytPlayer.getVolume())<100)ytPlayer.setVolume(100);}catch{}}
     // BUFFERING=3: repeated playVideo calls would create a stutter loop.
     if(ytState!==1&&ytState!==3)ytPlayer.playVideo();
    }else if(ytState===1||ytState===3)ytPlayer.pauseVideo();
@@ -448,6 +450,7 @@ async function sendHostTick(ended=false){
 // 27.11.: Der erste Tipp oder Klick irgendwo auf der Seite schaltet den Filmton ein (Browser verlangen dafür eine Berührung).
 // 30.11.: Auf dem iPad zählt erst das Loslassen des Fingers als Freigabe – deshalb auch bei pointerup/touchend/click,
 // und so lange erneut versuchen, bis der Ton wirklich an ist.
+let partyMutedSince=0;
 function partyUnlockSound(e){
  if(e&&e.type==='pointerdown'&&e.pointerType!=='mouse')return;
  try{const v=onlineVideo();

@@ -105,3 +105,9 @@ NEU 27.11. mittags: YouTube-Fehler 153 behoben
   Danach am PC im Admin „Film starten“ – er läuft auf dem iPad mit Ton. Ohne Antippen läuft er stumm,
   dann zeigt das iPad: „Ton aus – einmal direkt ins Video tippen“.
 - Schüler-iPads: keine Fehler-Popups mehr beim Antworten, sondern ein kurzer Hinweis unten.
+
+=== Update 01.12.2026 (2): Ton wird nicht mehr von selbst leise/stumm ===
+- Film-Player läuft immer mit 100 % Lautstärke (YouTube hatte sich sonst eine früher leiser gestellte Lautstärke gemerkt).
+  Laut/leise regelt man an der Box bzw. am PC/iPad.
+- Wurde der Ton direkt im Video eingeschaltet (z. B. am iPad), schaltet die Seite ihn nicht mehr wieder stumm.
+  Gilt für Beamer-Seite und „Doku ansehen“ (/watch).

@@ -1447,7 +1447,7 @@ function tvEnablePlayback(){
  const p=el('tvPlay');if(p)p.textContent='✓ Ton ist aktiviert';
  try{
   if(state?.video?.type==='youtube'&&ytPlayer){
-   ytPlayer.unMute();
+   ytPlayer.unMute();tvFullVolume();
    if(state?.playing)ytPlayer.playVideo();
   }else if(videoEl){
    videoEl.muted=false;videoEl.volume=1;
@@ -2080,7 +2080,9 @@ function ensureMedia(){
    if(Math.abs(cur-state.time)>3||jump||(lastRevision!==state.revision&&Math.abs(cur-state.time)>1)){try{ytPlayer.seekTo(state.time,true);}catch{}}
    tvSeekSeen=state.seekSerial||0;
    try{
-    if(tvAutoplayMuted)ytPlayer.mute();else ytPlayer.unMute();
+    // 01.12.: Hat jemand den Ton direkt im Video eingeschaltet, nicht wieder stumm schalten. Player-Lautstärke immer 100 % (laut/leise an der Box).
+    if(tvAutoplayMuted&&tvMutedSince&&Date.now()-tvMutedSince>3000){let m=true;try{m=!!ytPlayer.isMuted();}catch{}if(!m){tvAutoplayMuted=false;tvSoundBlocked=false;tvMutedSince=0;const sh=el('tvSoundHint');if(sh)sh.hidden=true;}}
+    if(tvAutoplayMuted)ytPlayer.mute();else{ytPlayer.unMute();tvFullVolume();}
     if(state.playing&&!tvSoundBlocked)ytPlayer.playVideo();
     else if(!state.playing)ytPlayer.pauseVideo();
    }catch{tvShowSoundPrompt();}
@@ -2123,9 +2125,9 @@ function makeYouTube(id){
   videoId:id,
   playerVars:{rel:0,playsinline:1,enablejsapi:1,controls:1,cc_load_policy:0,iv_load_policy:3,origin:location.origin},
   events:{
-   onReady:()=>{try{if(tvAutoplayMuted)ytPlayer.mute();else ytPlayer.unMute();}catch{}tvHideYouTubeCaptions();if(state?.phase==='film')ensureMedia();},
+   onReady:()=>{try{if(tvAutoplayMuted)ytPlayer.mute();else{ytPlayer.unMute();tvFullVolume();}}catch{}tvHideYouTubeCaptions();if(state?.phase==='film')ensureMedia();},
    onAutoplayBlocked:()=>{
-    if(!tvAutoplayMuted){tvAutoplayMuted=true;try{ytPlayer.mute();ytPlayer.playVideo();}catch{tvShowSoundPrompt();}const b=el('tvPlay');if(b)b.textContent='🔊 Ton mit OK einschalten';const unlock=el('tvFilmUnlock');if(unlock)unlock.hidden=false;}
+    if(!tvAutoplayMuted){tvAutoplayMuted=true;tvMutedSince=Date.now();try{ytPlayer.mute();ytPlayer.playVideo();}catch{tvShowSoundPrompt();}const b=el('tvPlay');if(b)b.textContent='🔊 Ton mit OK einschalten';const unlock=el('tvFilmUnlock');if(unlock)unlock.hidden=false;}
     else tvShowSoundPrompt();
    },
    onStateChange:e=>{if(e.data===1&&TV_IOS&&state?.phase!=='film'&&!tvPrimed){tvPrimed=true;tvPrimeActive=false;try{ytPlayer.pauseVideo();ytPlayer.seekTo(0,true);}catch{}tvSoundTestNote('<b>✓ Ton ist bereit</b><span>Starte den Film jetzt am PC (Admin oder Handy-Regie). Er läuft dann hier mit Ton.</span>',7000);tvDisplay();return;}if(e.data===1){tvSoundBlocked=false;tvHideYouTubeCaptions();const h=el('tvYtError');if(h)h.hidden=true;}},
@@ -2137,7 +2139,9 @@ function makeYouTube(id){
   }
  });
 }
-let tvYtRetried=false;
+let tvYtRetried=false,tvMutedSince=0;
+// YouTube merkt sich eine einmal leiser gestellte Lautstärke – der Film soll immer mit 100 % laufen (laut/leise regelt die Box).
+function tvFullVolume(){try{if(ytPlayer&&typeof ytPlayer.getVolume==='function'&&Number(ytPlayer.getVolume())<100)ytPlayer.setVolume(100);}catch{}}
 // Eigene Untertitel der Webseite laufen über dem Film. YouTubes eigene Untertitel ausblenden, damit nichts doppelt erscheint.
 function tvHideYouTubeCaptions(){if(!ytPlayer||!state?.subtitles||!state?.captionsAvailable)return;try{ytPlayer.setOption?.('captions','track',{});}catch{}try{ytPlayer.unloadModule?.('captions');ytPlayer.unloadModule?.('cc');}catch{}}
 async function sendTick(playing,ended=false){if(role!=='tv'||!tvKey||state?.phase!=='film')return;
